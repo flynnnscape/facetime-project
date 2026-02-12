@@ -7,11 +7,13 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Fortify\TwoFactorAuthenticatable;
+use Spatie\Permission\Traits\HasRoles;
+use Illuminate\Support\Facades\Storage;
 
 class User extends Authenticatable
 {
     /** @use HasFactory<\Database\Factories\UserFactory> */
-    use HasFactory, Notifiable, TwoFactorAuthenticatable;
+    use HasFactory, Notifiable, TwoFactorAuthenticatable, HasRoles;
 
     /**
      * The attributes that are mass assignable.
@@ -22,6 +24,8 @@ class User extends Authenticatable
         'name',
         'email',
         'password',
+        'is_active',
+        'avatar',
     ];
 
     /**
@@ -49,4 +53,28 @@ class User extends Authenticatable
             'two_factor_confirmed_at' => 'datetime',
         ];
     }
+
+    protected $appends = ['avatar_url', 'avatar_version'];
+
+    public function getAvatarUrlAttribute(): string
+{
+    $a = trim((string) ($this->attributes['avatar'] ?? ''));
+
+    if ($a === '') {
+        return '/images/default.png';
+    }
+
+    if (str_starts_with($a, '/') || str_starts_with($a, 'http')) {
+        return $a;
+    }
+
+    return Storage::url($a);
+}
+
+public function getAvatarVersionAttribute(): int
+{
+    return (int) optional($this->updated_at)->timestamp;
+}
+
+
 }

@@ -9,14 +9,12 @@ use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class ProfileController extends Controller
 {
-    /**
-     * Show the user's profile settings page.
-     */
     public function edit(Request $request): Response
     {
         return Inertia::render('settings/Profile', [
@@ -25,31 +23,57 @@ class ProfileController extends Controller
         ]);
     }
 
-    /**
-     * Update the user's profile information.
-     */
     public function update(ProfileUpdateRequest $request): RedirectResponse
     {
-        $request->user()->fill($request->validated());
+        $user = $request->user();
 
-        if ($request->user()->isDirty('email')) {
-            $request->user()->email_verified_at = null;
+        $user->fill($request->validated());
+
+        if ($user->isDirty('email')) {
+            $user->forceFill(['email_verified_at' => null]);
         }
 
-        $request->user()->save();
+        $user->save();
 
-        return to_route('profile.edit');
+        return back()->with('status', 'profile-updated');
     }
 
-    /**
-     * Delete the user's profile.
-     */
+    public function updateAvatar(Request $request): RedirectResponse
+    {
+        $user = $request->user();
+
+        $validated = $request->validate([
+            'avatar' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+        ]);
+
+        // Delete old avatar (stored as "/storage/avatars/....")
+        if ($user->avatar && str_starts_with($user->avatar, '/storage/')) {
+            $relative = substr($user->avatar, strlen('/storage/')); // "avatars/xxx.webp"
+            Storage::disk('public')->delete($relative);
+        }
+
+        // Store new avatar in "storage/app/public/avatars"
+        $path = $validated['avatar']->store('avatars', 'public'); // "avatars/xxx.webp"
+
+        // Save as public URL so frontend can display directly
+        $user->forceFill([
+            'avatar' => Storage::url($path), // "/storage/avatars/xxx.webp"
+        ])->save();
+
+        return back()->with('status', 'avatar-updated');
+    }
+
     public function destroy(ProfileDeleteRequest $request): RedirectResponse
     {
         $user = $request->user();
 
-        Auth::logout();
+        // Optional: delete avatar file too
+        if ($user->avatar && str_starts_with($user->avatar, '/storage/')) {
+            $relative = substr($user->avatar, strlen('/storage/'));
+            Storage::disk('public')->delete($relative);
+        }
 
+        Auth::logout();
         $user->delete();
 
         $request->session()->invalidate();

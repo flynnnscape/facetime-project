@@ -1,38 +1,62 @@
 <script setup lang="ts">
-import { computed } from 'vue';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { useInitials } from '@/composables/useInitials';
-import type { User } from '@/types';
+import { ref, watch } from 'vue'
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
+import { useInitials } from '@/composables/useInitials'
+import type { User } from '@/types'
 
 type Props = {
-    user: User;
-    showEmail?: boolean;
-};
+  user: User
+  showEmail?: boolean
+}
 
 const props = withDefaults(defineProps<Props>(), {
-    showEmail: false,
-});
+  showEmail: false,
+})
 
-const { getInitials } = useInitials();
+const { getInitials } = useInitials()
 
-// Compute whether we should show the avatar image
-const showAvatar = computed(
-    () => props.user.avatar && props.user.avatar !== '',
-);
+// fallback image from public folder
+const defaultAvatar = '/Images/default.png'
+
+// reactive avatar
+const avatarUrl = ref<string>(props.user.avatar || defaultAvatar)
+
+// if user.avatar changes dynamically
+watch(
+  () => props.user.avatar,
+  (newAvatar) => {
+    avatarUrl.value = newAvatar || defaultAvatar
+  }
+)
+
+// if image fails to load
+function handleError() {
+  avatarUrl.value = defaultAvatar
+}
 </script>
 
 <template>
-    <Avatar class="h-8 w-8 overflow-hidden rounded-lg">
-        <AvatarImage v-if="showAvatar" :src="user.avatar!" :alt="user.name" />
-        <AvatarFallback class="rounded-lg text-black dark:text-white">
-            {{ getInitials(user.name) }}
-        </AvatarFallback>
-    </Avatar>
+  <Avatar class="h-8 w-8 overflow-hidden rounded-lg">
+    <AvatarImage
+      :src="avatarUrl"
+      :alt="props.user.name"
+      @error="handleError"
+    />
+    <AvatarFallback class="rounded-lg text-black dark:text-white">
+      {{ getInitials(props.user.name) }}
+    </AvatarFallback>
+  </Avatar>
 
-    <div class="grid flex-1 text-left text-sm leading-tight">
-        <span class="truncate font-medium">{{ user.name }}</span>
-        <span v-if="showEmail" class="truncate text-xs text-muted-foreground">{{
-            user.email
-        }}</span>
-    </div>
+  <div class="grid flex-1 text-left text-sm leading-tight">
+    <span class="truncate font-medium">
+      {{ props.user.name }}
+    </span>
+
+    <span
+      v-if="props.showEmail"
+      class="truncate text-xs text-muted-foreground"
+    >
+      {{ props.user.email }}
+    </span>
+  </div>
 </template>
